@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄钟 - Pomodoro Timer</title>
+<style>
+  :root {
+    --bg: #1a1b2e;
+    --surface: #252640;
+    --surface2: #2f3055;
+    --text: #e8e8f0;
+    --text-secondary: #9a9ab0;
+    --pomodoro: #ff6b6b;
+    --short-break: #4ecdc4;
+    --long-break: #45b7d1;
+    --accent: var(--pomodoro);
+    --ring-bg: #2a2b45;
+    --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --radius: 20px;
+    --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-app-region: drag;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 520px;
+    padding: 24px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+    -webkit-app-region: no-drag;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #ff6b6b, #ffa94d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header .subtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+
+  /* Mode Buttons */
+  .modes {
+    display: flex;
+    gap: 6px;
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 28px;
+    -webkit-app-region: no-drag;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+  }
+  .mode-btn:hover {
+    color: var(--text);
+    background: var(--surface2);
+  }
+  .mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+  }
+
+  /* Timer Circle */
+  .timer-container {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+    -webkit-app-region: no-drag;
+  }
+  .timer-ring-wrapper {
+    position: relative;
+    width: 280px;
+    height: 280px;
+  }
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 789;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.5s ease, stroke 0.5s ease;
+  }
+  .timer-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .time {
+    font-size: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    line-height: 1;
+    color: var(--text);
+  }
+  .time-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+    -webkit-app-region: no-drag;
+  }
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-main {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 22px;
+    box-shadow: 0 6px 24px rgba(255, 107, 107, 0.35);
+  }
+  .btn-main:hover {
+    transform: scale(1.08);
+    box-shadow: 0 8px 30px rgba(255, 107, 107, 0.5);
+  }
+  .btn-main:active {
+    transform: scale(0.96);
+  }
+  .btn-secondary {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 17px;
+    border: 2px solid var(--surface2);
+  }
+  .btn-secondary:hover {
+    background: var(--surface2);
+    border-color: var(--text-secondary);
+  }
+  .btn-secondary:active {
+    transform: scale(0.94);
+  }
+  .btn-skip {
+    font-size: 13px;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: var(--transition);
+    -webkit-app-region: no-drag;
+  }
+  .btn-skip:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  /* Session Counter */
+  .session-counter {
+    text-align: center;
+    margin-bottom: 28px;
+    -webkit-app-region: no-drag;
+  }
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--surface2);
+    transition: var(--transition);
+  }
+  .dot.completed {
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+    animation: dotPop 0.4s ease;
+  }
+  @keyframes dotPop {
+    0% { transform: scale(0.3); }
+    50% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+  }
+  .session-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 10px;
+  }
+
+  /* Task List */
+  .task-section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    -webkit-app-region: no-drag;
+  }
+  .task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .task-header h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .task-count {
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--surface2);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .task-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid var(--surface2);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: var(--transition);
+  }
+  .task-input:focus {
+    border-color: var(--accent);
+  }
+  .task-input::placeholder {
+    color: var(--text-secondary);
+  }
+  .btn-add {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: var(--transition);
+  }
+  .btn-add:hover {
+    filter: brightness(1.1);
+  }
+  .task-list {
+    list-style: none;
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface2) transparent;
+  }
+  .task-list::-webkit-scrollbar {
+    width: 4px;
+  }
+  .task-list::-webkit-scrollbar-thumb {
+    background: var(--surface2);
+    border-radius: 2px;
+  }
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    transition: var(--transition);
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .task-item:hover {
+    background: var(--surface2);
+  }
+  .task-checkbox {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--text-secondary);
+    border-radius: 50%;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition);
+    font-size: 12px;
+    color: transparent;
+  }
+  .task-item.done .task-checkbox {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .task-item.done .task-text {
+    text-decoration: line-through;
+    color: var(--text-secondary);
+  }
+  .task-text {
+    flex: 1;
+    font-size: 14px;
+    cursor: pointer;
+    word-break: break-word;
+  }
+  .task-delete {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: var(--transition);
+    opacity: 0;
+    font-family: inherit;
+  }
+  .task-item:hover .task-delete {
+    opacity: 1;
+  }
+  .task-delete:hover {
+    color: #ff6b6b;
+    background: rgba(255, 107, 107, 0.15);
+  }
+  .task-active-indicator {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* Settings Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: var(--transition);
+  }
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 28px;
+    width: 90%;
+    max-width: 380px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    -webkit-app-region: no-drag;
+  }
+  .modal h2 {
+    font-size: 20px;
+    margin-bottom: 20px;
+  }
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .setting-row label {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .setting-row input {
+    width: 80px;
+    padding: 8px 12px;
+    border: 2px solid var(--surface2);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    text-align: center;
+    font-family: inherit;
+    outline: none;
+  }
+  .setting-row input:focus {
+    border-color: var(--accent);
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn-modal {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: var(--transition);
+  }
+  .btn-save {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-cancel {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  /* Stats */
+  .stats-bar {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 20px;
+    -webkit-app-region: no-drag;
+  }
+  .stat-item {
+    text-align: center;
+  }
+  .stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    color: var(--text);
+    padding: 12px 24px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    z-index: 200;
+    opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(8px);
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .app { padding: 16px; }
+    .timer-ring-wrapper { width: 230px; height: 230px; }
+    .time { font-size: 52px; }
+    .mode-btn { font-size: 11px; padding: 8px 4px; }
+    .ring-progress { stroke-dasharray: 648; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>🍅 番茄钟</h1>
+    <p class="subtitle">专注当下，高效每一刻</p>
+  </div>
+
+  <!-- Mode Selector -->
+  <div class="modes">
+    <button class="mode-btn active" data-mode="pomodoro">🍅 专注</button>
+    <button class="mode-btn" data-mode="short-break">☕ 短休息</button>
+    <button class="mode-btn" data-mode="long-break">🌿 长休息</button>
+  </div>
+
+  <!-- Timer -->
+  <div class="timer-container">
+    <div class="timer-ring-wrapper">
+      <svg class="timer-ring" viewBox="0 0 260 260">
+        <circle class="ring-bg" cx="130" cy="130" r="125.5"/>
+        <circle class="ring-progress" cx="130" cy="130" r="125.5"/>
+      </svg>
+      <div class="timer-display">
+        <div class="time" id="timer-display">25:00</div>
+        <div class="time-label" id="timer-label">专注工作</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-secondary" id="btn-reset" title="重置">↺</button>
+    <button class="btn btn-main" id="btn-toggle" title="开始">
+      <span id="btn-icon">▶</span>
+    </button>
+    <button class="btn btn-secondary" id="btn-settings" title="设置">⚙</button>
+  </div>
+
+  <!-- Session Counter -->
+  <div class="session-counter">
+    <div class="dots" id="session-dots"></div>
+    <p class="session-label" id="session-label">今日完成: 0 个番茄</p>
+  </div>
+
+  <!-- Task Section -->
+  <div class="task-section">
+    <div class="task-header">
+      <h3>📋 今日任务</h3>
+      <span class="task-count" id="task-count">0 项</span>
+    </div>
+    <div class="task-input-row">
+      <input
+        type="text"
+        class="task-input"
+        id="task-input"
+        placeholder="添加一个新任务..."
+        maxlength="120"
+      >
+      <button class="btn-add" id="btn-add">添加</button>
+    </div>
+    <ul class="task-list" id="task-list"></ul>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-value" id="stat-today">0</div>
+      <div class="stat-label">今日番茄</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-total">0</div>
+      <div class="stat-label">累计番茄</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-streak">0</div>
+      <div class="stat-label">连续天数</div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>⚙ 设置</h2>
+    <div class="setting-row">
+      <label>🍅 专注时长 (分钟)</label>
+      <input type="number" id="set-pomodoro" min="1" max="120" value="25">
+    </div>
+    <div class="setting-row">
+      <label>☕ 短休息 (分钟)</label>
+      <input type="number" id="set-short-break" min="1" max="30" value="5">
+    </div>
+    <div class="setting-row">
+      <label>🌿 长休息 (分钟)</label>
+      <input type="number" id="set-long-break" min="1" max="60" value="15">
+    </div>
+    <div class="setting-row">
+      <label>🔔 长休息间隔</label>
+      <input type="number" id="set-long-interval" min="1" max="10" value="4">
+    </div>
+    <div class="setting-row">
+      <label>🔊 音量</label>
+      <input type="range" id="set-volume" min="0" max="100" value="70" style="width:120px">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal btn-cancel" id="btn-cancel">取消</button>
+      <button class="btn-modal btn-save" id="btn-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Audio Context for alarm ──────────────────────────────────
+  let audioCtx = null;
+
+  function playAlarm() {
+    const vol = (parseInt(localStorage.getItem('pomo_volume') ?? '70')) / 100;
+    if (vol === 0) return;
+
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      const duration = 0.3;
+      const gap = 0.15;
+
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol * 0.3, audioCtx.currentTime + i * (duration + gap));
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * (duration + gap) + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + i * (duration + gap));
+        osc.stop(audioCtx.currentTime + i * (duration + gap) + duration);
+      });
+    } catch (e) {
+      // Audio not supported
+    }
+  }
+
+  // ── State ────────────────────────────────────────────────────
+  const STATE_KEY = 'pomo_state';
+  const TASKS_KEY = 'pomo_tasks';
+  const STATS_KEY = 'pomo_stats';
+
+  const DEFAULT_DURATIONS = {
+    pomodoro: 25 * 60,
+    'short-break': 5 * 60,
+    'long-break': 15 * 60,
+  };
+
+  const MODE_LABELS = {
+    pomodoro: '专注工作',
+    'short-break': '休息一下',
+    'long-break': '深度放松',
+  };
+
+  const MODE_EMOJI = {
+    pomodoro: '🍅',
+    'short-break': '☕',
+    'long-break': '🌿',
+  };
+
+  let state = {
+    mode: 'pomodoro',
+    timeLeft: DEFAULT_DURATIONS.pomodoro,
+    totalTime: DEFAULT_DURATIONS.pomodoro,
+    running: false,
+    sessions: 0,
+    todaySessions: 0,
+    intervalId: null,
+  };
+
+  let tasks = [];
+  let stats = { today: {}, total: 0, streak: 0 };
+
+  // ── Load / Save ─────────────────────────────────────────────
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STATE_KEY));
+      if (saved && saved.mode && typeof saved.timeLeft === 'number') {
+        // Only restore if the app was previously used
+        state.mode = saved.mode;
+        state.sessions = saved.sessions ?? 0;
+        state.running = false; // never auto-resume
+
+        // Restore durations from settings
+        const durations = loadDurations();
+        state.totalTime = durations[state.mode];
+        // If saved.timeLeft doesn't match current durations, reset
+        if (saved.timeLeft <= durations[state.mode] && saved.timeLeft > 0) {
+          state.timeLeft = saved.timeLeft;
+        } else {
+          state.timeLeft = durations[state.mode];
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify({
+        mode: state.mode,
+        timeLeft: state.timeLeft,
+        sessions: state.sessions,
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadDurations() {
+    try {
+      return {
+        pomodoro: (parseInt(localStorage.getItem('pomo_dur_pomodoro')) || 25) * 60,
+        'short-break': (parseInt(localStorage.getItem('pomo_dur_short')) || 5) * 60,
+        'long-break': (parseInt(localStorage.getItem('pomo_dur_long')) || 15) * 60,
+      };
+    } catch (e) {
+      return { ...DEFAULT_DURATIONS };
+    }
+  }
+
+  function getLongInterval() {
+    try {
+      return parseInt(localStorage.getItem('pomo_long_interval')) || 4;
+    } catch (e) {
+      return 4;
+    }
+  }
+
+  function loadTasks() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TASKS_KEY));
+      if (Array.isArray(saved)) {
+        tasks = saved;
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveTasks() {
+    try {
+      localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadStats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STATS_KEY));
+      if (saved && typeof saved.total === 'number') {
+        stats = saved;
+        updateTodaySessions();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveStats() {
+    try {
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    } catch (e) { /* ignore */ }
+  }
+
+  function updateTodaySessions() {
+    const today = new Date().toDateString();
+    state.todaySessions = stats.today[today] || 0;
+    state.sessions = state.todaySessions % getLongInterval();
+  }
+
+  // ── Timer Logic ──────────────────────────────────────────────
+  function startTimer() {
+    if (state.running) return;
+    state.running = true;
+    state.intervalId = setInterval(tick, 1000);
+    updatePlayButton();
+    saveState();
+  }
+
+  function pauseTimer() {
+    state.running = false;
+    if (state.intervalId) {
+      clearInterval(state.intervalId);
+      state.intervalId = null;
+    }
+    updatePlayButton();
+    saveState();
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    const durations = loadDurations();
+    state.timeLeft = durations[state.mode];
+    state.totalTime = durations[state.mode];
+    updateDisplay();
+    updateRing();
+    saveState();
+  }
+
+  function skipTimer() {
+    pauseTimer();
+    finishSession();
+  }
+
+  function tick() {
+    if (state.timeLeft <= 0) {
+      pauseTimer();
+      finishSession();
+      return;
+    }
+    state.timeLeft--;
+    updateDisplay();
+    updateRing();
+    // Update page title
+    document.title = `${formatTime(state.timeLeft)} - ${MODE_LABELS[state.mode]} 🍅`;
+  }
+
+  function finishSession() {
+    playAlarm();
+    showNotification();
+
+    if (state.mode === 'pomodoro') {
+      // Record completed pomodoro
+      const today = new Date().toDateString();
+      stats.today[today] = (stats.today[today] || 0) + 1;
+      stats.total = (stats.total || 0) + 1;
+      updateTodaySessions();
+      saveStats();
+      updateSessionDots();
+      updateStats();
+
+      // Determine next mode
+      if (state.sessions === 0 && state.todaySessions > 0) {
+        // Just completed the Nth pomodoro in cycle, switch to long break
+        switchMode('long-break');
+      } else {
+        switchMode('short-break');
+      }
+    } else {
+      // Break finished, switch back to pomodoro
+      switchMode('pomodoro');
+    }
+
+    // Reset timer for new mode
+    const durations = loadDurations();
+    state.timeLeft = durations[state.mode];
+    state.totalTime = durations[state.mode];
+    updateDisplay();
+    updateRing();
+    saveState();
+  }
+
+  function switchMode(mode) {
+    state.mode = mode;
+    const durations = loadDurations();
+    state.timeLeft = durations[mode];
+    state.totalTime = durations[mode];
+    state.running = false;
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+
+    // Update accent color
+    const accentMap = {
+      pomodoro: 'var(--pomodoro)',
+      'short-break': 'var(--short-break)',
+      'long-break': 'var(--long-break)',
+    };
+    document.documentElement.style.setProperty('--accent', accentMap[mode]);
+
+    document.getElementById('timer-label').textContent = MODE_LABELS[mode];
+    updateDisplay();
+    updateRing();
+    updatePlayButton();
+    document.title = `${formatTime(state.timeLeft)} - ${MODE_LABELS[mode]} 🍅`;
+    saveState();
+  }
+
+  // ── Notifications ───────────────────────────────────────────
+  function showNotification() {
+    const label = MODE_LABELS[state.mode];
+    const emoji = MODE_EMOJI[state.mode];
+    const msg = state.mode === 'pomodoro'
+      ? '太棒了！一个番茄完成，休息一下吧 🎉'
+      : '休息结束，准备开始新的番茄吧！💪';
+
+    // Desktop notification
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(`${emoji} ${label} 完成`, { body: msg, icon: '🍅' });
+    }
+
+    // Toast
+    showToast(msg);
+  }
+
+  function showToast(message) {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toast._timeout);
+    toast._timeout = setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }
+
+  // ── UI Updates ───────────────────────────────────────────────
+  function updateDisplay() {
+    document.getElementById('timer-display').textContent = formatTime(state.timeLeft);
+  }
+
+  function updateRing() {
+    const ring = document.querySelector('.ring-progress');
+    // Full circumference for r=125.5: 2*PI*125.5 ≈ 788.54
+    const circumference = 2 * Math.PI * 125.5;
+    const progress = state.timeLeft / state.totalTime;
+    const offset = circumference * (1 - progress);
+    ring.style.strokeDasharray = circumference;
+    ring.style.strokeDashoffset = offset;
+
+    // Change ring color based on mode
+    const accentMap = {
+      pomodoro: 'var(--pomodoro)',
+      'short-break': 'var(--short-break)',
+      'long-break': 'var(--long-break)',
+    };
+    ring.style.stroke = accentMap[state.mode];
+  }
+
+  function updatePlayButton() {
+    const icon = document.getElementById('btn-icon');
+    icon.textContent = state.running ? '⏸' : '▶';
+    document.getElementById('timer-label').textContent = state.running
+      ? MODE_LABELS[state.mode]
+      : (state.timeLeft < state.totalTime ? '已暂停' : MODE_LABELS[state.mode]);
+  }
+
+  function updateSessionDots() {
+    const container = document.getElementById('session-dots');
+    const interval = getLongInterval();
+    container.innerHTML = '';
+
+    for (let i = 0; i < interval; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot';
+      if (i < state.sessions) {
+        dot.classList.add('completed');
+      }
+      container.appendChild(dot);
+    }
+
+    document.getElementById('session-label').textContent =
+      `今日完成: ${state.todaySessions} 个番茄`;
+  }
+
+  function updateStats() {
+    document.getElementById('stat-today').textContent = state.todaySessions;
+    document.getElementById('stat-total').textContent = stats.total;
+    document.getElementById('stat-streak').textContent = calculateStreak();
+
+    const today = new Date().toDateString();
+    document.getElementById('session-label').textContent =
+      `今日完成: ${state.todaySessions} 个番茄`;
+  }
+
+  function calculateStreak() {
+    let streak = 0;
+    const d = new Date();
+    // Check today and go backwards
+    for (let i = 0; i < 365; i++) {
+      const dateStr = d.toDateString();
+      if (stats.today[dateStr] && stats.today[dateStr] > 0) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+      d.setDate(d.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function updateTaskCount() {
+    const remaining = tasks.filter(t => !t.done).length;
+    document.getElementById('task-count').textContent = `${remaining} 项`;
+  }
+
+  // ── Rendering ───────────────────────────────────────────────
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function renderTasks() {
+    const list = document.getElementById('task-list');
+    list.innerHTML = '';
+
+    if (tasks.length === 0) {
+      list.innerHTML = '<li style="color:var(--text-secondary);text-align:center;padding:20px;font-size:13px;">还没有任务，添加一个吧 ✨</li>';
+      return;
+    }
+
+    tasks.forEach((task, index) => {
+      const li = document.createElement('li');
+      li.className = `task-item${task.done ? ' done' : ''}`;
+
+      li.innerHTML = `
+        <div class="task-checkbox" data-index="${index}">${task.done ? '✓' : ''}</div>
+        <span class="task-text" data-index="${index}">${escapeHtml(task.text)}</span>
+        <button class="task-delete" data-index="${index}" title="删除">×</button>
+      `;
+
+      list.appendChild(li);
+    });
+
+    updateTaskCount();
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function addTask(text) {
+    if (!text.trim()) return;
+    tasks.unshift({ text: text.trim(), done: false, createdAt: Date.now() });
+    saveTasks();
+    renderTasks();
+  }
+
+  function toggleTask(index) {
+    if (index < 0 || index >= tasks.length) return;
+    tasks[index].done = !tasks[index].done;
+    saveTasks();
+    renderTasks();
+  }
+
+  function deleteTask(index) {
+    if (index < 0 || index >= tasks.length) return;
+    tasks.splice(index, 1);
+    saveTasks();
+    renderTasks();
+  }
+
+  // ── Settings ─────────────────────────────────────────────────
+  function openSettings() {
+    document.getElementById('set-pomodoro').value = (loadDurations().pomodoro) / 60;
+    document.getElementById('set-short-break').value = (loadDurations()['short-break']) / 60;
+    document.getElementById('set-long-break').value = (loadDurations()['long-break']) / 60;
+    document.getElementById('set-long-interval').value = getLongInterval();
+    document.getElementById('set-volume').value = parseInt(localStorage.getItem('pomo_volume') ?? '70');
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+
+  function closeSettings() {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+
+  function saveSettings() {
+    const pomodoro = Math.max(1, Math.min(120, parseInt(document.getElementById('set-pomodoro').value) || 25));
+    const shortBreak = Math.max(1, Math.min(30, parseInt(document.getElementById('set-short-break').value) || 5));
+    const longBreak = Math.max(1, Math.min(60, parseInt(document.getElementById('set-long-break').value) || 15));
+    const longInterval = Math.max(1, Math.min(10, parseInt(document.getElementById('set-long-interval').value) || 4));
+    const volume = Math.max(0, Math.min(100, parseInt(document.getElementById('set-volume').value) || 70));
+
+    localStorage.setItem('pomo_dur_pomodoro', pomodoro);
+    localStorage.setItem('pomo_dur_short', shortBreak);
+    localStorage.setItem('pomo_dur_long', longBreak);
+    localStorage.setItem('pomo_long_interval', longInterval);
+    localStorage.setItem('pomo_volume', volume);
+
+    // Reset timer with new durations
+    pauseTimer();
+    const durations = loadDurations();
+    state.timeLeft = durations[state.mode];
+    state.totalTime = durations[state.mode];
+    updateDisplay();
+    updateRing();
+    updateSessionDots();
+    saveState();
+    closeSettings();
+    showToast('设置已保存 ✓');
+  }
+
+  // ── Event Listeners ─────────────────────────────────────────
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      pauseTimer();
+      switchMode(btn.dataset.mode);
+    });
+  });
+
+  document.getElementById('btn-toggle').addEventListener('click', () => {
+    if (state.running) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', resetTimer);
+  document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-cancel').addEventListener('click', closeSettings);
+  document.getElementById('btn-save').addEventListener('click', saveSettings);
+
+  document.getElementById('modal-overlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeSettings();
+  });
+
+  document.getElementById('btn-add').addEventListener('click', () => {
+    const input = document.getElementById('task-input');
+    addTask(input.value);
+    input.value = '';
+    input.focus();
+  });
+
+  document.getElementById('task-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const input = document.getElementById('task-input');
+      addTask(input.value);
+      input.value = '';
+    }
+  });
+
+  document.getElementById('task-list').addEventListener('click', (e) => {
+    const index = parseInt(e.target.dataset.index);
+    if (isNaN(index)) return;
+
+    if (e.target.classList.contains('task-checkbox') || e.target.classList.contains('task-text')) {
+      toggleTask(index);
+    } else if (e.target.classList.contains('task-delete')) {
+      deleteTask(index);
+    }
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return; // Don't intercept typing
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.running) pauseTimer();
+      else startTimer();
+    } else if (e.code === 'KeyR') {
+      resetTimer();
+    } else if (e.code === 'KeyS' && e.ctrlKey) {
+      e.preventDefault();
+      skipTimer();
+    }
+  });
+
+  // ── Init ─────────────────────────────────────────────────────
+  function init() {
+    loadDurations(); // ensure defaults exist
+    loadTasks();
+    loadStats();
+    updateTodaySessions();
+    loadState();
+
+    // Ensure mode state is consistent
+    const durations = loadDurations();
+    state.totalTime = durations[state.mode];
+
+    // Apply initial accent
+    const accentMap = {
+      pomodoro: 'var(--pomodoro)',
+      'short-break': 'var(--short-break)',
+      'long-break': 'var(--long-break)',
+    };
+    document.documentElement.style.setProperty('--accent', accentMap[state.mode]);
+
+    updateDisplay();
+    updateRing();
+    updatePlayButton();
+    updateSessionDots();
+    updateStats();
+    renderTasks();
+    document.title = `${formatTime(state.timeLeft)} - ${MODE_LABELS[state.mode]} 🍅`;
+
+    requestNotificationPermission();
+
+    // Click handler for notification permission
+    document.addEventListener('click', requestNotificationPermission, { once: true });
+  }
+
+  init();
+</script>
+
+</body>
+</html>
